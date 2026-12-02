@@ -8,6 +8,8 @@ A lightweight Python player that renders pre-compiled `.ascii` animations in Tru
 
 This repository includes a pre-compiled `animation.ascii` file featuring **Rem** from the anime **_Re:Zero − Starting Life in Another World_**, ready to run out of the box with no extra setup.
 
+![Captura de pantalla](./image.png)
+
 ## Features
 
 - **Dynamic terminal resizing:** Scales and re-encodes ANSI character/color grids to fit the current terminal size without line wrapping or scrolling, caching rendered frames per window size.
@@ -44,12 +46,12 @@ This repository includes a pre-compiled `animation.ascii` file featuring **Rem**
 
 ## CLI Options
 
-| Argument / Flag | Default           | Description                                                |
-| --------------- | ----------------- | ---------------------------------------------------------- |
-| `asset`         | `animation.ascii` | Path or filename of the `.ascii` animation file.           |
-| `--once`        | `False`           | Play the animation once instead of looping infinitely.     |
-| `--fps`         | _(asset default)_ | Override the original playback frame rate.                 |
-| `--no-center`   | `False`           | Align the animation to the top-left instead of centering.  |
+| Argument / Flag | Default           | Description                                               |
+| --------------- | ----------------- | --------------------------------------------------------- |
+| `asset`         | `animation.ascii` | Path or filename of the `.ascii` animation file.          |
+| `--once`        | `False`           | Play the animation once instead of looping infinitely.    |
+| `--fps`         | _(asset default)_ | Override the original playback frame rate.                |
+| `--no-center`   | `False`           | Align the animation to the top-left instead of centering. |
 
 ### Examples
 
