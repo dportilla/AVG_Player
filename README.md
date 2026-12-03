@@ -12,16 +12,16 @@ This repository includes a pre-compiled `animation.ascii` file featuring **Rem**
 
 ## Features
 
-- **Dynamic terminal resizing:** Scales and re-encodes ANSI character/color grids to fit the current terminal size without line wrapping or scrolling, caching rendered frames per window size.
-- **Centered playback by default:** Automatically centers the animation inside the terminal viewport, with an option to align top-left (`--no-center`).
-- **24-bit TrueColor ANSI rendering:** Smooth color playback with alternate screen buffer isolation and automatic cursor restoration on exit.
-- **Infinite loop by default:** Plays continuously until stopped with `Ctrl+C`, with optional single-pass playback.
-- **Flexible path resolution:** Searches for `.ascii` assets in both your current working directory and alongside `play.py`.
+- **Dynamic terminal resizing:** Scales and re-encodes ANSI character/color grids to fit the current terminal size without line wrapping or scrolling, backed by a bounded LRU cache keyed by `(cols, lines, frame_idx)`.
+- **Live interactive controls (POSIX TTY):** Pause/resume (`p` or `Space`), adjust playback FPS on the fly (`+`/`-`), or quit (`q`), alongside clean `SIGINT`/`SIGTERM` terminal restoration.
+- **Flexible playback modes:** Supports infinite looping, single-pass playback (`--once`), bidirectional loops (`--ping-pong`), custom FPS overrides (`--fps`), centering (`--no-center`), alternate screen toggling (`--no-alt-screen`), transparent backgrounds (`--transparent-bg`), and vertical scaling adjustments (`--scale-aspect`).
+- **Asset validation & safe path resolution:** Validates decompression, JSON schema, and ANSI color tokens before rendering, searching for `.ascii` assets in the current working directory and alongside `play.py`.
 
 ## Requirements
 
-- **Python 3.10+**
-- **`numpy`** (`pip install -r requirements.txt`)
+- **Python 3.11+**
+- **`numpy`** (`>= 1.26`)
+- **`pytest`** (`>= 8.0`, optional for running the test suite)
 - A terminal emulator with **TrueColor (24-bit)** support (e.g., GNOME Terminal, Kitty, Alacritty, WezTerm, iTerm2, Windows Terminal).
 
 ## Quick Start
@@ -31,7 +31,7 @@ This repository includes a pre-compiled `animation.ascii` file featuring **Rem**
    ```bash
    python -m venv .venv
    source .venv/bin/activate
-   pip install -r requirements.txt
+   pip install -e ".[dev]"
    ```
 
 2. Run the included Rem animation:
@@ -42,34 +42,58 @@ This repository includes a pre-compiled `animation.ascii` file featuring **Rem**
 
    _(Or specify the asset explicitly: `python play.py animation.ascii`)_
 
-3. Press **`Ctrl+C`** at any time to stop playback and cleanly restore your terminal.
+3. Press **`q`** or **`Ctrl+C`** at any time to stop playback and cleanly restore your terminal.
 
 ## CLI Options
 
-| Argument / Flag | Default           | Description                                               |
-| --------------- | ----------------- | --------------------------------------------------------- |
-| `asset`         | `animation.ascii` | Path or filename of the `.ascii` animation file.          |
-| `--once`        | `False`           | Play the animation once instead of looping infinitely.    |
-| `--fps`         | _(asset default)_ | Override the original playback frame rate.                |
-| `--no-center`   | `False`           | Align the animation to the top-left instead of centering. |
+| Argument / Flag | Default | Description |
+| :--- | :--- | :--- |
+| `asset` | `animation.ascii` | Path or filename of the `.ascii` animation file. |
+| `--once` | `False` | Play the animation once instead of looping infinitely. |
+| `--ping-pong` | `False` | Play forward and then backward for smoother loops. |
+| `--fps` | _(asset default)_ | Override the original playback frame rate. |
+| `--no-center` | `False` | Align the animation to the top-left instead of centering. |
+| `--no-alt-screen` | `False` | Render in the main terminal buffer instead of alternate screen. |
+| `--transparent-bg` | `False` | Keep the terminal's existing background instead of black. |
+| `--scale-aspect` | `1.0` | Vertical aspect factor applied when shrinking grids. |
 
-### Examples
+## Interactive Controls
+
+When running inside an interactive POSIX terminal:
+
+| Key | Action |
+| :--- | :--- |
+| `p` / `Space` | Pause or resume playback. |
+| `+` / `=` | Increase playback FPS (+1). |
+| `-` / `_` | Decrease playback FPS (-1). |
+| `q` / `Q` | Quit playback cleanly. |
+
+## Examples
 
 ```bash
 # Play the included Rem animation in an infinite loop
 python play.py animation.ascii
 
-# Play once and exit
-python play.py animation.ascii --once
+# Play once with ping-pong looping and transparent background
+python play.py animation.ascii --once --ping-pong --transparent-bg
 
 # Override playback speed to 24 FPS
 python play.py animation.ascii --fps 24
 
-# Align output to the top-left corner instead of centering
-python play.py animation.ascii --no-center
+# Render directly in the main buffer aligned top-left
+python play.py animation.ascii --no-alt-screen --no-center
+
+# Fine-tune vertical aspect ratio when shrinking on narrow terminals
+python play.py animation.ascii --scale-aspect 0.85
+```
+
+## Running Tests
+
+```bash
+pytest -v
 ```
 
 ## Display Tips
 
-- Resize your terminal window or zoom (`Ctrl + -` / `Ctrl + +`) at any time during playback; `play.py` automatically scales the grid and refreshes the cache for the new dimensions.
+- Resize your terminal window or zoom (`Ctrl + -` / `Ctrl + +`) at any time during playback; the player scales the grid and reuses cached frames across recently visited window sizes.
 - If a window resize takes extra time to re-encode frames, playback skips overdue frames to stay locked to real time.

@@ -12,16 +12,16 @@ Este repositorio incluye el archivo precompilado `animation.ascii` con una anima
 
 ## Características
 
-- **Redimensionamiento dinámico en terminal:** Escala y re-codifica las grillas ANSI de caracteres y color para ajustarse al tamaño actual de la terminal sin saltos de línea ni _scroll_, guardando en caché los frames renderizados por tamaño de ventana.
-- **Centrado por defecto:** Centra automáticamente la animación dentro de la terminal, con opción para alinearla arriba a la izquierda (`--no-center`).
-- **Renderizado ANSI TrueColor (24-bit):** Reproducción fluida a color con aislamiento en pantalla alterna (_alternate screen buffer_) y restauración automática del cursor al salir.
-- **Bucle infinito por defecto:** Se reproduce de forma continua hasta detenerlo con `Ctrl+C`, con opción de reproducción de una sola pasada.
-- **Resolución flexible de rutas:** Busca archivos `.ascii` tanto en tu directorio actual como junto a `play.py`.
+- **Redimensionamiento dinámico en terminal:** Escala y re-codifica las grillas ANSI de caracteres y color para ajustarse al tamaño actual de la terminal sin saltos de línea ni _scroll_, con caché LRU acotada por `(cols, lines, frame_idx)`.
+- **Controles interactivos en vivo (TTY POSIX):** Pausa/reanuda (`p` o `Space`), ajusta los FPS al vuelo (`+`/`-`) o sal (`q`), con restauración segura de la terminal ante `SIGINT` y `SIGTERM`.
+- **Modos de reproducción flexibles:** Soporta bucle continuo, reproducción única (`--once`), ida y vuelta (`--ping-pong`), sobrescritura de FPS (`--fps`), desactivación de centrado (`--no-center`), salida sin pantalla alterna (`--no-alt-screen`), fondo transparente (`--transparent-bg`) y ajuste de aspecto al reducir (`--scale-aspect`).
+- **Validación de assets y búsqueda de rutas:** Valida descompresión, esquema JSON y secuencias ANSI antes de reproducir, buscando archivos `.ascii` en el directorio actual y junto a `play.py`.
 
 ## Requisitos
 
-- **Python 3.10+**
-- **`numpy`** (`pip install -r requirements.txt`)
+- **Python 3.11+**
+- **`numpy`** (`>= 1.26`)
+- **`pytest`** (`>= 8.0`, opcional para ejecutar las pruebas)
 - Un emulador de terminal con soporte **TrueColor (24-bit)** (por ejemplo: GNOME Terminal, Kitty, Alacritty, WezTerm, iTerm2, Windows Terminal).
 
 ## Inicio rápido
@@ -31,7 +31,7 @@ Este repositorio incluye el archivo precompilado `animation.ascii` con una anima
    ```bash
    python -m venv .venv
    source .venv/bin/activate
-   pip install -r requirements.txt
+   pip install -e ".[dev]"
    ```
 
 2. Ejecuta la animación incluida de Rem:
@@ -42,34 +42,58 @@ Este repositorio incluye el archivo precompilado `animation.ascii` con una anima
 
    _(O indica el archivo explícitamente: `python play.py animation.ascii`)_
 
-3. Presiona **`Ctrl+C`** en cualquier momento para detener la reproducción y restaurar tu terminal limpiamente.
+3. Presiona **`q`** o **`Ctrl+C`** en cualquier momento para detener la reproducción y restaurar tu terminal limpiamente.
 
 ## Opciones CLI
 
-| Argumento / Flag | Por defecto         | Descripción                                                        |
-| ---------------- | ------------------- | ------------------------------------------------------------------ |
-| `asset`          | `animation.ascii`   | Ruta o nombre del archivo de animación `.ascii`.                   |
-| `--once`         | `False`             | Reproduce la animación una sola vez en lugar de en bucle infinito. |
-| `--fps`          | _(FPS del archivo)_ | Sobrescribe la velocidad de fotogramas por segundo original.       |
-| `--no-center`    | `False`             | Alinea la animación arriba a la izquierda en lugar de centrarla.   |
+| Argumento / Flag | Por defecto | Descripción |
+| :--- | :--- | :--- |
+| `asset` | `animation.ascii` | Ruta o nombre del archivo de animación `.ascii`. |
+| `--once` | `False` | Reproduce la animación una sola vez en lugar de en bucle infinito. |
+| `--ping-pong` | `False` | Reproduce hacia adelante y luego hacia atrás para bucles más suaves. |
+| `--fps` | _(FPS del archivo)_ | Sobrescribe la velocidad de fotogramas por segundo original. |
+| `--no-center` | `False` | Alinea la animación arriba a la izquierda en lugar de centrarla. |
+| `--no-alt-screen` | `False` | Renderiza en el buffer principal en lugar de la pantalla alterna. |
+| `--transparent-bg` | `False` | Conserva el fondo actual de la terminal en lugar de forzar negro. |
+| `--scale-aspect` | `1.0` | Factor de aspecto vertical aplicado al reducir el tamaño de la grilla. |
 
-### Ejemplos
+## Controles interactivos
+
+Al ejecutar en una terminal POSIX interactiva:
+
+| Tecla | Acción |
+| :--- | :--- |
+| `p` / `Space` | Pausar o reanudar reproducción. |
+| `+` / `=` | Subir velocidad (+1 FPS). |
+| `-` / `_` | Bajar velocidad (-1 FPS). |
+| `q` / `Q` | Salir limpiamente. |
+
+## Ejemplos
 
 ```bash
 # Reproducir la animación incluida de Rem en bucle infinito
 python play.py animation.ascii
 
-# Reproducir una sola vez y salir
-python play.py animation.ascii --once
+# Reproducir una sola vez en modo ping-pong y con fondo transparente
+python play.py animation.ascii --once --ping-pong --transparent-bg
 
 # Cambiar la velocidad de reproducción a 24 FPS
 python play.py animation.ascii --fps 24
 
-# Alinear arriba a la izquierda en lugar de centrar
-python play.py animation.ascii --no-center
+# Renderizar en el buffer principal alineado arriba a la izquierda
+python play.py animation.ascii --no-alt-screen --no-center
+
+# Ajustar el factor de aspecto vertical al achicar en terminales estrechas
+python play.py animation.ascii --scale-aspect 0.85
+```
+
+## Ejecutar pruebas
+
+```bash
+pytest -v
 ```
 
 ## Consejos de visualización
 
-- Redimensiona la ventana de la terminal o cambia el zoom (`Ctrl + -` / `Ctrl + +`) en cualquier momento durante la reproducción; `play.py` ajusta la grilla automáticamente y actualiza la caché para el nuevo tamaño.
+- Redimensiona la ventana de la terminal o cambia el zoom (`Ctrl + -` / `Ctrl + +`) en cualquier momento durante la reproducción; el reproductor ajusta la grilla y reutiliza los frames en caché para tamaños ya visitados.
 - Si al redimensionar la ventana algún frame tarda más en re-codificarse, el reproductor salta los frames atrasados para mantener el tiempo real.
